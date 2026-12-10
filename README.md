@@ -37,3 +37,9 @@ Activa GitHub Pages en Settings → Pages → Deploy from a branch → main → 
 
 ## Estado y limitaciones
 Esta versión incorpora coordenadas reales de referencia para los hitos principales y carga dinámica de geometrías OSM/OPAMSS. La ubicación de varios hitos secundarios y la malla de respaldo siguen siendo aproximadas; todavía no se ha verificado visualmente en Safari ni se ha validado parcela por parcela contra el catastro. Faltan interiores, colisiones basadas en huellas, navegación, guardado persistente, sonido, animaciones y optimización de rendimiento.
+
+
+## Paquete de objetos urbanos
+- `assets/props/urban_props_atlas.svg`: atlas SVG original 4×4 con farola, poste eléctrico, banco, contenedor, papeleras, señal ALTO, barricada, sacos de arena, sedán abandonado, furgoneta, puesto de mercado, cajas/pallet, jardinera, maleza, escombros, hidrante y cono vial.
+- `game.js` carga el atlas y dibuja los objetos en coordenadas persistentes alrededor de Plaza Gerardo Barrios; el paquete se mantiene en el mismo sistema de coordenadas que el jugador y el mapa.
+- Los objetos son decorativos por ahora: todavía no tienen colisión, interacción ni daño físico.
