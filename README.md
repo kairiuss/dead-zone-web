@@ -24,5 +24,11 @@ Joystick para moverse; CORRER para acelerar; ATACAR para golpear; SAQUEAR cerca 
 ## Publicación
 Activa GitHub Pages en Settings → Pages → Deploy from a branch → main → /(root). Abre la URL HTTPS en Safari y usa Compartir → Añadir a pantalla de inicio.
 
+## Mundo persistente y orientación
+- El escenario principal y el minimapa utilizan el mismo sistema local de coordenadas.
+- El minimapa permanece visible durante el juego y marca al jugador y los puntos de referencia principales.
+- Las geometrías de OpenStreetMap y OPAMSS se guardan en caché local del navegador después de una carga correcta; si el servicio externo no está disponible en visitas posteriores, se intenta reutilizar esa copia.
+- La posición del jugador sigue el mismo mundo geográfico, no se reconstruye una cuadrícula nueva al desplazarse.
+
 ## Estado y limitaciones
 Esta versión incorpora coordenadas reales de referencia para los hitos principales y carga dinámica de geometrías OSM/OPAMSS. La ubicación de varios hitos secundarios y la malla de respaldo siguen siendo aproximadas; todavía no se ha verificado visualmente en Safari ni se ha validado parcela por parcela contra el catastro. Faltan interiores, colisiones basadas en huellas, navegación, guardado persistente, sonido, animaciones y optimización de rendimiento.
