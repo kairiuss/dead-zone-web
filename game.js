@@ -2,8 +2,12 @@
 const c=document.querySelector("canvas"),g=c.getContext("2d"),$=id=>document.getElementById(id);
 let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
 const mini=$("minimap"),mg=mini?.getContext("2d");
-const terrainAtlas=new Image();let terrainReady=false;
-terrainAtlas.onload=()=>{terrainReady=true;};
+const terrainAtlas=new Image();let terrainReady=false,asphaltPattern=null,sidewalkPattern=null;
+terrainAtlas.onload=()=>{
+terrainReady=true;
+const makeTile=(sx,sy,base)=>{let c=document.createElement("canvas");c.width=256;c.height=148;let cx=c.getContext("2d");cx.fillStyle=base;cx.fillRect(0,0,256,148);cx.drawImage(terrainAtlas,sx,sy,256,148,0,0,256,148);return g.createPattern(c,"repeat")};
+asphaltPattern=makeTile(0,0,"#464846");sidewalkPattern=makeTile(0,148,"#77766d");
+};
 terrainAtlas.onerror=()=>console.warn("Terrain atlas unavailable; vector ground fallback active.");
 terrainAtlas.src="assets/terrain/terrain_atlas.svg";
 
@@ -50,7 +54,7 @@ for(const r of osmRoads){if(r.points.length<2)continue;let pts=r.points.map(p=>s
 g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";
 let width=roadWidths[r.kind]||5;
 g.strokeStyle="#242c29";g.lineWidth=width+7;g.stroke();
-g.strokeStyle=r.kind==="pedestrian"?"#a59a7c":r.kind==="footway"?"#a99d7c":"#59615a";g.lineWidth=width+2;g.stroke();
+g.strokeStyle=(r.kind==="pedestrian"||r.kind==="footway")?(sidewalkPattern||"#a99d7c"):(asphaltPattern||"#59615a");g.lineWidth=width+2;g.stroke();
 if(["primary","secondary","tertiary","residential"].includes(r.kind)){g.strokeStyle="#8b897766";g.lineWidth=1;g.setLineDash([7,12]);g.stroke();g.setLineDash([]);}
 }
 }
