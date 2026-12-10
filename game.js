@@ -106,14 +106,15 @@ for(let x of avenueAxes)if(x>minX&&x<maxX){let p=scr(x,Math.max(minY+20,Math.min
 for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(Math.max(minX+20,Math.min(maxX-20,cam.x+500)),y);g.save();g.translate(p.x,p.y);g.rotate(-Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("CALLE",0,0);g.restore();}
 }
 function label(o,p){
-if(!o.id||o.type==="ruin")return;
-const dist=Math.hypot(o.x-player.x,o.y-player.y);
-if(dist>300)return;
+if(!o.id)return;
+const nearby=places.map(q=>({q,d:Math.hypot(q.x-player.x,q.y-player.y)})).sort((a,b)=>a.d-b.d);
+const rank=nearby.findIndex(v=>v.q.id===o.id),dist=nearby[rank]?.d??1e9;
+if(rank>2||dist>230)return;
 g.font="bold 9px system-ui";
 let t=o.name.replace(" · BIBLIOTECA NACIONAL"," · BINAES"),w=Math.min(g.measureText(t).width+16,190),yy=p.y-(o.h||0)-o.d*.35-24;
 if(p.x<-w||p.x>W+w||yy<-20||yy>H+20)return;
-g.fillStyle="#0b120de8";g.strokeStyle="#d1bd8b";
-g.lineWidth=1.2;g.beginPath();g.roundRect(p.x-w/2,yy-10,w,18,5);g.fill();g.stroke();
+g.fillStyle="#0b120de8";g.strokeStyle="#d1bd8b";g.lineWidth=1.2;
+g.beginPath();g.roundRect(p.x-w/2,yy-10,w,18,5);g.fill();g.stroke();
 g.fillStyle="#f0dfb4";g.textAlign="center";g.fillText(t,p.x,yy+2);
 }
 function walls(p,w,d,h,a="#a69b7f",b="#716a58",top="#9b9077"){poly([{x:p.x-w,y:p.y},{x:p.x,y:p.y+d},{x:p.x,y:p.y+d-h},{x:p.x-w,y:p.y-h}],a);poly([{x:p.x,y:p.y+d},{x:p.x+w,y:p.y},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y+d-h}],b);poly([{x:p.x-w,y:p.y-h},{x:p.x,y:p.y+d-h},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y-d-h}],top)}
