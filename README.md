@@ -24,6 +24,11 @@ Joystick para moverse; CORRER para acelerar; ATACAR para golpear; SAQUEAR cerca 
 ## Publicación
 Activa GitHub Pages en Settings → Pages → Deploy from a branch → main → /(root). Abre la URL HTTPS en Safari y usa Compartir → Añadir a pantalla de inicio.
 
+## Atlas de terreno
+- Se añadió `assets/terrain/terrain_atlas.svg`, un atlas original de cuatro celdas isométricas: asfalto agrietado, calzada con doble línea amarilla, acera de concreto y pavimento de plaza.
+- El motor carga el atlas y lo usa para texturizar las bandas de calles y aceras del mapa de respaldo, además del suelo de las plazas.
+- Si el recurso no carga, el juego conserva el renderizado vectorial de respaldo.
+
 ## Mundo persistente y orientación
 - El escenario principal y el minimapa utilizan el mismo sistema local de coordenadas.
 - El minimapa permanece visible durante el juego y marca al jugador y los puntos de referencia principales.
