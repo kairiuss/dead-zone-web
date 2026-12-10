@@ -1,6 +1,7 @@
 (()=>{
 const c=document.querySelector("canvas"),g=c.getContext("2d"),$=id=>document.getElementById(id);
-let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;\nconst mini=$("minimap"),mg=mini?.getContext("2d");
+let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
+const mini=$("minimap"),mg=mini?.getContext("2d");
 let hp=100,food=100,water=100,energy=100,cans=2,bottles=2;
 const iso=(x,y)=>({x:(x-y)*.866,y:(x+y)*.5}),scr=(x,y)=>{let p=iso(x-cam.x,y-cam.y);return{x:W/2+p.x,y:H*.51+p.y}};
 function resize(){D=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0)}addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,200));resize();
