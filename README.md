@@ -43,3 +43,10 @@ Esta versión incorpora coordenadas reales de referencia para los hitos principa
 - `assets/props/urban_props_atlas.svg`: atlas SVG original 4×4 con farola, poste eléctrico, banco, contenedor, papeleras, señal ALTO, barricada, sacos de arena, sedán abandonado, furgoneta, puesto de mercado, cajas/pallet, jardinera, maleza, escombros, hidrante y cono vial.
 - `game.js` carga el atlas y dibuja los objetos en coordenadas persistentes alrededor de Plaza Gerardo Barrios; el paquete se mantiene en el mismo sistema de coordenadas que el jugador y el mapa.
 - Los objetos son decorativos por ahora: todavía no tienen colisión, interacción ni daño físico.
+
+
+## Paquete de fachadas detalladas — v1
+- `assets/buildings/facade_atlas.svg` contiene cuatro fachadas originales: comercio colonial, edificio de ladrillo, fachada moderna acristalada inspirada en BINAES y edificio institucional.
+- `game.js` carga el atlas y sustituye el dibujo geométrico simplificado de los hitos por sprites de fachada: BINAES, Palacio Nacional, Catedral, Teatro, mercados e iglesias.
+- Las fachadas se dibujan en coordenadas del mundo, siguiendo la cámara y el sistema de localización del juego.
+- Es una primera pasada de fachada frontal 2.5D; aún no representa edificios completos con interiores, tejados navegables, colisiones o perspectiva por cada lado. Debe probarse visualmente en Safari y ajustarse a escala.
