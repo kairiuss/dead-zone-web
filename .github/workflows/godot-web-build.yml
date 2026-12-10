@@ -1,0 +1,37 @@
+name: DEAD ZONE — Godot Web Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - godot-migration
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-web-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  export-web:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Export Godot Web
+        shell: bash
+        run: |
+          mkdir -p dist
+          godot --headless --path godot --editor --quit
+          godot --headless --path godot --export-release "Web" dist/index.html
+
+      - name: Upload playable web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dead-zone-godot-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
