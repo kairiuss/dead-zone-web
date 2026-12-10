@@ -2,6 +2,11 @@
 const c=document.querySelector("canvas"),g=c.getContext("2d"),$=id=>document.getElementById(id);
 let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
 const mini=$("minimap"),mg=mini?.getContext("2d");
+const terrainAtlas=new Image();let terrainReady=false;
+terrainAtlas.onload=()=>{terrainReady=true;};
+terrainAtlas.onerror=()=>console.warn("Terrain atlas unavailable; vector ground fallback active.");
+terrainAtlas.src="assets/terrain/terrain_atlas.svg";
+
 let hp=100,food=100,water=100,energy=100,cans=2,bottles=2;
 const iso=(x,y)=>({x:(x-y)*.866,y:(x+y)*.5}),scr=(x,y)=>{let p=iso(x-cam.x,y-cam.y);return{x:W/2+p.x,y:H*.51+p.y}};
 function resize(){D=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0)}addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,200));resize();
@@ -84,26 +89,33 @@ if(w.tags?.building&&points.length>=4){let levels=Number(w.tags["building:levels
 if(osmRoads.length>0){osmLoaded=true;toast("Mapa urbano sincronizado · OpenStreetMap");}
 }catch(e){console.warn("No se pudo cargar la cartografía OSM; se muestran solo hitos geográficos.",e);}
 }
-function ground(){
-g.fillStyle="#424b3d";g.fillRect(0,0,W,H);
-if(osmLoaded){drawOSMRoads();return;}
-const band=(axis,value,width,lo,hi,color,edge="#252e29")=>{
+function texturePoly(points,sx,sy){
+if(!terrainReady)return false;
+g.save();g.beginPath();points.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();g.clip();
+const minX=cam.x-1150,maxX=cam.x+1150,minY=cam.y-950,maxY=cam.y+950;
+for(let x=Math.floor(minX/148)*148;x<maxX;x+=148)for(let y=Math.floor(minY/148)*148;y<maxY;y+=148){
+let p=scr(x,y);if(p.x<-260||p.x>W+260||p.y<-160||p.y>H+160)continue;
+g.drawImage(terrainAtlas,sx,sy,256,148,p.x-128,p.y-74,256,148);
+}
+g.restore();return true;
+}
+function textureBand(axis,value,width,lo,hi,sx,sy,fill){
 let pts=axis==="x"?[[value-width/2,lo],[value+width/2,lo],[value+width/2,hi],[value-width/2,hi]]:[[lo,value-width/2],[hi,value-width/2],[hi,value+width/2],[lo,value+width/2]];
-poly(pts.map(v=>scr(v[0],v[1])),color,edge);
-};
+let screen=pts.map(v=>scr(v[0],v[1]));
+if(!texturePoly(screen,sx,sy))poly(screen,fill,"#252e29");
+}
+function ground(){
+g.fillStyle="#46513f";g.fillRect(0,0,W,H);
+if(osmLoaded){drawOSMRoads();return;}
 const minX=cam.x-1050,maxX=cam.x+1050,minY=cam.y-900,maxY=cam.y+900;
-// Veredas primero, calzada encima: da profundidad y separa el tránsito de las manzanas.
-for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,23,minY,maxY,"#817d68","#a29a7c");
-for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,23,minX,maxX,"#817d68","#a29a7c");
-for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,14,minY,maxY,"#343d3b","#252e2b");
-for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,14,minX,maxX,"#343d3b","#252e2b");
-// Juntas, drenajes y pasos peatonales en cruces.
+for(let x of avenueAxes)if(x>minX&&x<maxX)textureBand("x",x,23,minY,maxY,0,148,"#817d68");
+for(let y of streetAxes)if(y>minY&&y<maxY)textureBand("y",y,23,minX,maxX,0,148,"#817d68");
+for(let x of avenueAxes)if(x>minX&&x<maxX)textureBand("x",x,14,minY,maxY,0,0,"#343d3b");
+for(let y of streetAxes)if(y>minY&&y<maxY)textureBand("y",y,14,minX,maxX,0,0,"#343d3b");
 for(let x of avenueAxes)if(x>minX&&x<maxX)for(let y of streetAxes)if(y>minY&&y<maxY){
 let p=scr(x,y);dia(p.x,p.y,8,4,"#8b866d");
-for(let k=-2;k<=2;k++){ln(p.x+k*5-10,p.y-7,p.x+k*5-6,p.y-5,"#c5bda0",1.3);}
+for(let k=-2;k<=2;k++)ln(p.x+k*5-10,p.y-7,p.x+k*5-6,p.y-5,"#c5bda0",1.3);
 }
-for(let x of avenueAxes)if(x>minX&&x<maxX){let p=scr(x,Math.max(minY+20,Math.min(maxY-20,cam.y+390)));g.save();g.translate(p.x,p.y);g.rotate(Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("AVENIDA",0,0);g.restore();}
-for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(Math.max(minX+20,Math.min(maxX-20,cam.x+500)),y);g.save();g.translate(p.x,p.y);g.rotate(-Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("CALLE",0,0);g.restore();}
 }
 function label(o,p){
 if(!o.id)return;
@@ -153,7 +165,13 @@ if(o.type==="ruin"){
 }
 label(o,p);
 }
-function drawPlaza(o){let p=scr(o.x,o.y),w=o.w*.55,d=o.d*.55;dia(p.x,p.y,w,d,o.id==="barrios"?"#77715b":"#696d58","#a69b79");for(let i=0;i<7;i++)dia(p.x-w+25+i*24,p.y-d+17+(i%3)*13,5,3,"#999071");for(let i=0;i<8;i++)ln(p.x-60+(i*37)%130,p.y-30+(i*23)%60,p.x-52+(i*37)%130,p.y-26+(i*23)%60,"#3e453d");g.fillStyle="#777464";g.fillRect(p.x-7,p.y-18,14,28);g.fillStyle="#4a4b40";g.fillRect(p.x-3,p.y-29,6,11);label(o,p)}
+function drawPlaza(o){
+let p=scr(o.x,o.y),w=o.w*.55,d=o.d*.55,pts=[{x:p.x,y:p.y-d},{x:p.x+w,y:p.y},{x:p.x,y:p.y+d},{x:p.x-w,y:p.y}];
+if(!texturePoly(pts,256,148))dia(p.x,p.y,w,d,o.id==="barrios"?"#77715b":"#696d58","#a69b79");
+for(let i=0;i<7;i++)dia(p.x-w+25+i*24,p.y-d+17+(i%3)*13,5,3,"#999071");
+for(let i=0;i<8;i++)ln(p.x-60+(i*37)%130,p.y-30+(i*23)%60,p.x-52+(i*37)%130,p.y-26+(i*23)%60,"#3e453d");
+g.fillStyle="#777464";g.fillRect(p.x-7,p.y-18,14,28);g.fillStyle="#4a4b40";g.fillRect(p.x-3,p.y-29,6,11);label(o,p)
+}
 function drawPark(o){let p=scr(o.x,o.y);dia(p.x,p.y,o.w*.55,o.d*.55,"#596a49","#9b9871");for(let i=0;i<13;i++){let xx=p.x-65+(i*31)%130,yy=p.y-28+(i*19)%58;g.fillStyle="#344d35";g.beginPath();g.arc(xx,yy,8,0,7);g.fill();g.fillStyle="#665b43";g.fillRect(xx-2,yy+3,4,12)}label(o,p)}
 function car(x,y){let p=scr(x,y);g.fillStyle="#202622";g.fillRect(p.x-13,p.y-6,27,13);g.fillStyle="#76523d";g.fillRect(p.x-9,p.y-5,18,10);g.fillStyle="#202a2b";g.fillRect(p.x-4,p.y-4,7,8)}
 function person(o,color){
