@@ -34,7 +34,7 @@ if(places.some(p=>Math.abs(p.x-bx)<p.w*.7+19&&Math.abs(p.y-by)<p.d*.7+19))contin
 const seed=(ix*37+iy*71+ix*iy*13);
 blocks.push({name:"EDIFICIO ABANDONADO",x:bx,y:by,w:Math.min(avenueAxes[ix+1]-avenueAxes[ix]-22,48+(seed%3)*5),d:Math.min(streetAxes[iy+1]-streetAxes[iy]-22,37+(seed%4)*4),h:10+(seed%4)*3,type:"ruin",seed});
 }
-const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<9;i++)z.push({x:(i%5-2)*88+35,y:(Math.floor(i/5)-1)*112+48,hp:50,s:1.0+i%4*.12,cool:0});
+const structures=[...places.filter(p=>p.h>0)],z=[];for(let i=0;i<9;i++)z.push({x:(i%5-2)*88+35,y:(Math.floor(i/5)-1)*112+48,hp:50,s:1.0+i%4*.12,cool:0});
 function poly(a,fill,stroke){g.beginPath();a.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
 function dia(x,y,rx,ry,col,stroke){poly([{x,y:y-ry},{x:x+rx,y},{x,y:y+ry},{x:x-rx,y}],col,stroke)}
 function ln(x,y,a,b,col,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
@@ -75,14 +75,14 @@ async function loadOSM(){
 const bbox="13.6925,-89.2005,13.7035,-89.1845";
 const q='[out:json][timeout:25];(way["highway"]('+bbox+');way["building"]('+bbox+'););out body;>;out skel qt;';
 try{
-const data=await cachedJson("deadzone_osm_chss_v1","https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q)),nodes=new Map(data.elements.filter(e=>e.type==="node").map(n=>[n.id,{lat:n.lat,lon:n.lon}]));
+let data;for(const endpoint of ["https://overpass-api.de/api/interpreter?data=","https://overpass.kumi.systems/api/interpreter?data="]){try{data=await cachedJson("deadzone_osm_chss_v1",endpoint+encodeURIComponent(q));break}catch(err){console.warn("Fuente cartográfica no disponible:",endpoint)}}if(!data)throw new Error("No hay servicio OSM disponible");const nodes=new Map(data.elements.filter(e=>e.type==="node").map(n=>[n.id,{lat:n.lat,lon:n.lon}]));
 const ways=data.elements.filter(e=>e.type==="way");
 for(const w of ways){let ll=w.nodes.map(id=>nodes.get(id)).filter(Boolean);if(ll.length<2)continue;let points=ll.map(p=>geo(p.lat,p.lon));
 if(w.tags?.highway)osmRoads.push({points,kind:w.tags.highway,name:w.tags.name||w.tags.ref||""});
 if(w.tags?.building&&points.length>=4){let levels=Number(w.tags["building:levels"]||0),height=Number(String(w.tags.height||"").replace(" m",""))||Math.max(6,levels*3.1||9);osmBuildings.push({points,height:Math.min(42,height),name:w.tags.name||"",roof:w.tags.building==="industrial"?"#625f51":"#766e5c",color:"#635f50"});}
 }
 if(osmRoads.length>0){osmLoaded=true;toast("Mapa urbano sincronizado · OpenStreetMap");}
-}catch(e){console.warn("No se pudo cargar la cartografía OSM; se usa la malla de respaldo.",e);}
+}catch(e){console.warn("No se pudo cargar la cartografía OSM; se muestran solo hitos geográficos.",e);}
 }
 function ground(){
 g.fillStyle="#424b3d";g.fillRect(0,0,W,H);
@@ -179,7 +179,7 @@ for(const p of places){mg.fillStyle=p.type==="plaza"?"#e0c58c":"#b96f58";mg.begi
 mg.fillStyle="#f3f0d7";mg.beginPath();mg.arc(mx(player.x),my(player.y),4,0,Math.PI*2);mg.fill();mg.strokeStyle="#f3f0d7";mg.lineWidth=1;mg.beginPath();mg.arc(mx(player.x),my(player.y),7,0,Math.PI*2);mg.stroke();
 mg.restore();mg.fillStyle="#f0d7a1";mg.font="bold 8px system-ui";mg.textAlign="left";mg.fillText(osmLoaded?"CENTRO · MAPA REAL":"CENTRO · MAPA BASE",9,12);mg.textAlign="right";mg.fillText("N ↑",mw-9,12);
 }
-function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}else{for(let i=0;i<8;i++)car((i%4-2)*105+30,(Math.floor(i/4)-1)*130+45);}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18);drawMinimap()}
+function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18);drawMinimap()}
 function nearest(){let o=null,d=1e9;places.forEach(p=>{let n=Math.hypot(player.x-p.x,player.y-p.y);if(n<d){d=n;o=p}});return{o,d}}
 function toast(t){$("msg").textContent=t}
 function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?7.2:4.3;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*1.05*dt;o.y+=vy/d*1.05*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
