@@ -37,8 +37,36 @@ const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<17;i+
 function poly(a,fill,stroke){g.beginPath();a.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
 function dia(x,y,rx,ry,col,stroke){poly([{x,y:y-ry},{x:x+rx,y},{x,y:y+ry},{x:x-rx,y}],col,stroke)}
 function ln(x,y,a,b,col,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
+let osmLoaded=false,osmRoads=[],osmBuildings=[];
+const roadWidths={motorway:12,trunk:11,primary:10,secondary:9,tertiary:8,residential:6,unclassified:5,service:4,footway:2,pedestrian:3};
+function drawOSMRoads(){
+for(const r of osmRoads){if(r.points.length<2)continue;let pts=r.points.map(p=>scr(p.x,p.y));g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";g.strokeStyle="#1d2825";g.lineWidth=roadWidths[r.kind]||5;g.stroke();g.strokeStyle=r.kind==="pedestrian"?"#8c8a70":"#59615a";g.lineWidth=Math.max(1,(roadWidths[r.kind]||5)-2);g.stroke();if(r.name&&pts.length>3&&Math.random()<.07){let p=pts[Math.floor(pts.length/2)];g.save();g.translate(p.x,p.y-5);g.fillStyle="#d4c9a6";g.font="bold 8px system-ui";g.textAlign="center";g.fillText(r.name.toUpperCase(),0,0);g.restore();}}
+}
+function drawOSMBuildings(){
+for(const b of osmBuildings){if(b.points.length<4)continue;let center=b.points.reduce((a,p)=>({x:a.x+p.x/b.points.length,y:a.y+p.y/b.points.length}),{x:0,y:0});if(places.some(p=>Math.hypot(p.x-center.x,p.y-center.y)<Math.max(p.w,p.d)*.75))continue;
+let base=b.points.map(p=>scr(p.x,p.y)),height=b.height,top=base.map(p=>({x:p.x,y:p.y-height}));
+poly(base,"#202a24aa");for(let i=0;i<base.length;i++){let j=(i+1)%base.length;if((base[i].x+base[j].x)/2<W*.48)poly([base[i],base[j],top[j],top[i]],b.color,"#353b32");}
+poly(top,b.roof,"#77725f");if(b.name&&height>10){let p=scr(center.x,center.y);g.font="bold 7px system-ui";g.textAlign="center";g.fillStyle="#e0d4b5";g.fillText(b.name.slice(0,28),p.x,p.y-height-4);}
+}
+}
+async function loadOSM(){
+const bbox="13.6925,-89.2005,13.7035,-89.1845";
+const q='[out:json][timeout:25];(way["highway"]('+bbox+');way["building"]('+bbox+'););out body;>;out skel qt;';
+try{
+const response=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q),{cache:"force-cache"});
+if(!response.ok)throw new Error("OSM HTTP "+response.status);
+const data=await response.json(),nodes=new Map(data.elements.filter(e=>e.type==="node").map(n=>[n.id,{lat:n.lat,lon:n.lon}]));
+const ways=data.elements.filter(e=>e.type==="way");
+for(const w of ways){let ll=w.nodes.map(id=>nodes.get(id)).filter(Boolean);if(ll.length<2)continue;let points=ll.map(p=>geo(p.lat,p.lon));
+if(w.tags?.highway)osmRoads.push({points,kind:w.tags.highway,name:w.tags.name||w.tags.ref||""});
+if(w.tags?.building&&points.length>=4){let levels=Number(w.tags["building:levels"]||0),height=Number(String(w.tags.height||"").replace(" m",""))||Math.max(6,levels*3.1||9);osmBuildings.push({points,height:Math.min(42,height),name:w.tags.name||"",roof:w.tags.building==="industrial"?"#625f51":"#766e5c",color:"#635f50"});}
+}
+if(osmRoads.length>0){osmLoaded=true;toast("Cartografía real cargada · OpenStreetMap");}
+}catch(e){console.warn("No se pudo cargar la cartografía OSM; se usa la malla de respaldo.",e);}
+}
 function ground(){
 g.fillStyle="#45513f";g.fillRect(0,0,W,H);
+if(osmLoaded){drawOSMRoads();return;}
 const band=(axis,value,width,lo,hi,color)=>{let pts=axis==="x"?[[value-width/2,lo],[value+width/2,lo],[value+width/2,hi],[value-width/2,hi]]:[[lo,value-width/2],[hi,value-width/2],[hi,value+width/2],[lo,value+width/2]];poly(pts.map(v=>scr(v[0],v[1])),color,"#1e2824")};
 const minX=cam.x-1050,maxX=cam.x+1050,minY=cam.y-900,maxY=cam.y+900;
 for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,13,minY,maxY,"#303936");
@@ -62,7 +90,7 @@ function drawPlaza(o){let p=scr(o.x,o.y),w=o.w*.55,d=o.d*.55;dia(p.x,p.y,w,d,o.i
 function drawPark(o){let p=scr(o.x,o.y);dia(p.x,p.y,o.w*.55,o.d*.55,"#596a49","#9b9871");for(let i=0;i<13;i++){let xx=p.x-65+(i*31)%130,yy=p.y-28+(i*19)%58;g.fillStyle="#344d35";g.beginPath();g.arc(xx,yy,8,0,7);g.fill();g.fillStyle="#665b43";g.fillRect(xx-2,yy+3,4,12)}label(o,p)}
 function car(x,y){let p=scr(x,y);g.fillStyle="#202622";g.fillRect(p.x-13,p.y-6,27,13);g.fillStyle="#76523d";g.fillRect(p.x-9,p.y-5,18,10);g.fillStyle="#202a2b";g.fillRect(p.x-4,p.y-4,7,8)}
 function person(o,color){let p=scr(o.x,o.y);g.fillStyle="#1b211d";g.beginPath();g.ellipse(p.x,p.y+5,9,4,0,0,7);g.fill();g.fillStyle=color;g.fillRect(p.x-6,p.y-17,12,19);g.fillStyle="#b89a75";g.beginPath();g.arc(p.x,p.y-21,5,0,7);g.fill()}
-function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);for(let i=0;i<12;i++)car((Math.floor(cam.x/180)+i*3-15)*180+65,(Math.floor(cam.y/150)+i*7-22)*150+35);z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18)}
+function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded)drawOSMBuildings();else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);for(let i=0;i<12;i++)car((Math.floor(cam.x/180)+i*3-15)*180+65,(Math.floor(cam.y/150)+i*7-22)*150+35);z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18)}
 function nearest(){let o=null,d=1e9;places.forEach(p=>{let n=Math.hypot(player.x-p.x,player.y-p.y);if(n<d){d=n;o=p}});return{o,d}}
 function toast(t){$("msg").textContent=t}
 function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?7.2:4.3;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*1.05*dt;o.y+=vy/d*1.05*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
@@ -72,4 +100,5 @@ function loot(){let n=nearest();if(n.d<65||structures.some(o=>Math.hypot(o.x-pla
 let inv=false;function inventory(v){inv=v;$("inventory").classList.toggle("hidden",!v)}$("bag").onclick=()=>inventory(!inv);$("close").onclick=()=>inventory(false);$("hit").onclick=attack;$("loot").onclick=loot;$("eat").onclick=()=>{if(cans){cans--;food=Math.min(100,food+35);$("cans").textContent=cans;toast("Comiste algo.")}else toast("No tienes comida.")};$("drink").onclick=()=>{if(bottles){bottles--;water=Math.min(100,water+40);$("bottles").textContent=bottles;toast("Bebiste agua.")}else toast("No tienes agua.")};
 const joyel=$("joy"),stick=$("stick");function move(e){let r=joyel.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=Math.hypot(dx,dy),max=31;if(m>max){dx=dx/m*max;dy=dy/m*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform="translate("+dx+"px,"+dy+"px)"}joyel.addEventListener("pointerdown",e=>{joy.on=true;joyel.setPointerCapture(e.pointerId);move(e)});joyel.addEventListener("pointermove",e=>{if(joy.on)move(e)});function end(){joy.on=false;joy.x=joy.y=0;stick.style.transform="translate(0,0)"}joyel.addEventListener("pointerup",end);joyel.addEventListener("pointercancel",end);$("run").addEventListener("pointerdown",e=>{e.preventDefault();sprint=true});["pointerup","pointercancel","pointerleave"].forEach(ev=>$("run").addEventListener(ev,()=>sprint=false));
 const fs=$("fullscreen"),shell=$("shell");function standalone(){return navigator.standalone===true||matchMedia("(display-mode: standalone)").matches}async function full(){try{if(document.fullscreenElement){await document.exitFullscreen();shell.classList.remove("immersive");fs.textContent="⛶";return}if(shell.requestFullscreen){await shell.requestFullscreen();shell.classList.add("immersive");fs.textContent="⤢";if(screen.orientation?.lock){try{await screen.orientation.lock("landscape")}catch(e){}}}else if(standalone()){shell.classList.toggle("immersive");toast("Modo inmersivo activado.")}else toast("En iPhone: Compartir → Añadir a pantalla de inicio para ocultar Safari.")}catch(e){toast("Añade DEAD ZONE a la pantalla de inicio para jugar sin Safari.")}}fs.onclick=full;document.addEventListener("fullscreenchange",()=>{let a=!!document.fullscreenElement;shell.classList.toggle("immersive",a);fs.textContent=a?"⤢":"⛶";setTimeout(resize,100)});
+loadOSM();
 })();
