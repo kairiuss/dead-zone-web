@@ -1,6 +1,6 @@
 (()=>{
 const c=document.querySelector("canvas"),g=c.getContext("2d"),$=id=>document.getElementById(id);
-let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
+let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;\nconst mini=$("minimap"),mg=mini?.getContext("2d");
 let hp=100,food=100,water=100,energy=100,cans=2,bottles=2;
 const iso=(x,y)=>({x:(x-y)*.866,y:(x+y)*.5}),scr=(x,y)=>{let p=iso(x-cam.x,y-cam.y);return{x:W/2+p.x,y:H*.51+p.y}};
 function resize(){D=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0)}addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,200));resize();
@@ -40,7 +40,7 @@ function ln(x,y,a,b,col,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeS
 let osmLoaded=false,osmRoads=[],osmBuildings=[];
 const roadWidths={motorway:12,trunk:11,primary:10,secondary:9,tertiary:8,residential:6,unclassified:5,service:4,footway:2,pedestrian:3};
 function drawOSMRoads(){
-for(const [ri,r] of osmRoads.entries()){if(r.points.length<2)continue;let pts=r.points.map(p=>scr(p.x,p.y));g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";g.strokeStyle="#1d2825";g.lineWidth=roadWidths[r.kind]||5;g.stroke();g.strokeStyle=r.kind==="pedestrian"?"#8c8a70":"#59615a";g.lineWidth=Math.max(1,(roadWidths[r.kind]||5)-2);g.stroke();if(r.name&&pts.length>3&&ri%9===0){let p=pts[Math.floor(pts.length/2)];g.save();g.translate(p.x,p.y-5);g.fillStyle="#d4c9a6";g.font="bold 8px system-ui";g.textAlign="center";g.fillText(r.name.toUpperCase(),0,0);g.restore();}}
+for(const [ri,r] of osmRoads.entries()){if(r.points.length<2)continue;let pts=r.points.map(p=>scr(p.x,p.y));g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";g.strokeStyle="#17201e";g.lineWidth=(roadWidths[r.kind]||5)+4;g.stroke();g.strokeStyle=r.kind==="pedestrian"?"#9b9477":r.kind==="footway"?"#a99d7c":"#626a63";g.lineWidth=Math.max(2,(roadWidths[r.kind]||5));g.stroke();g.strokeStyle="#85877a66";g.lineWidth=1;g.setLineDash([5,8]);g.stroke();g.setLineDash([]);if(r.name&&pts.length>3&&ri%9===0){let p=pts[Math.floor(pts.length/2)];g.save();g.translate(p.x,p.y-5);g.fillStyle="#d4c9a6";g.font="bold 8px system-ui";g.textAlign="center";g.fillText(r.name.toUpperCase(),0,0);g.restore();}}
 }
 function drawOSMBuildings(){
 for(const b of osmBuildings){if(b.points.length<4)continue;let center=b.points.reduce((a,p)=>({x:a.x+p.x/b.points.length,y:a.y+p.y/b.points.length}),{x:0,y:0});if(places.some(p=>Math.hypot(p.x-center.x,p.y-center.y)<Math.max(p.w,p.d)*.75))continue;
@@ -53,7 +53,7 @@ let heritagePolygons=[];
 const heritageColors={"Integral":"#d77b5f","Parcial 1":"#d7a15e","Parcial 2":"#d4c66d","Contextual 1":"#927d67","Contextual 2":"#b09a7d","Sin Valor Cultural":"#68715f"};
 async function loadOPAMSSHeritage(){
 const url="https://geovisor.opamss.org.sv/server/rest/services/Geoportal_OPAMSS_CHSS/FeatureServer/1282/query?where=1%3D1&outFields=objectid,n_intvcion,est_consrv,aband,altura&geometry=-89.2005,13.6925,-89.1845,13.7035&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outSR=4326&returnGeometry=true&f=geojson";
-try{const response=await fetch(url,{cache:"force-cache"});if(!response.ok)throw new Error("OPAMSS HTTP "+response.status);const data=await response.json();
+try{const data=await cachedJson("deadzone_opamss_chss_v1",url);
 for(const f of data.features||[]){let g=f.geometry;if(!g)continue;let rings=g.type==="Polygon"?g.coordinates:g.type==="MultiPolygon"?g.coordinates.flat():[];for(const ring of rings){if(ring.length<4)continue;heritagePolygons.push({points:ring.map(p=>geo(p[1],p[0])),level:f.properties?.n_intvcion||"Patrimonio",condition:f.properties?.est_consrv||"",abandoned:f.properties?.aband||"",height:Number(f.properties?.altura)||0,color:heritageColors[f.properties?.n_intvcion]||"#b49a76"});}}
 }catch(e){console.warn("Capa patrimonial OPAMSS no disponible en esta sesión.",e);}
 }
@@ -72,7 +72,7 @@ for(const w of ways){let ll=w.nodes.map(id=>nodes.get(id)).filter(Boolean);if(ll
 if(w.tags?.highway)osmRoads.push({points,kind:w.tags.highway,name:w.tags.name||w.tags.ref||""});
 if(w.tags?.building&&points.length>=4){let levels=Number(w.tags["building:levels"]||0),height=Number(String(w.tags.height||"").replace(" m",""))||Math.max(6,levels*3.1||9);osmBuildings.push({points,height:Math.min(42,height),name:w.tags.name||"",roof:w.tags.building==="industrial"?"#625f51":"#766e5c",color:"#635f50"});}
 }
-if(osmRoads.length>0){osmLoaded=true;toast("Cartografía real cargada · OpenStreetMap");}
+if(osmRoads.length>0){osmLoaded=true;toast("Mapa urbano sincronizado · OpenStreetMap");}
 }catch(e){console.warn("No se pudo cargar la cartografía OSM; se usa la malla de respaldo.",e);}
 }
 function ground(){
@@ -101,7 +101,20 @@ function drawPlaza(o){let p=scr(o.x,o.y),w=o.w*.55,d=o.d*.55;dia(p.x,p.y,w,d,o.i
 function drawPark(o){let p=scr(o.x,o.y);dia(p.x,p.y,o.w*.55,o.d*.55,"#596a49","#9b9871");for(let i=0;i<13;i++){let xx=p.x-65+(i*31)%130,yy=p.y-28+(i*19)%58;g.fillStyle="#344d35";g.beginPath();g.arc(xx,yy,8,0,7);g.fill();g.fillStyle="#665b43";g.fillRect(xx-2,yy+3,4,12)}label(o,p)}
 function car(x,y){let p=scr(x,y);g.fillStyle="#202622";g.fillRect(p.x-13,p.y-6,27,13);g.fillStyle="#76523d";g.fillRect(p.x-9,p.y-5,18,10);g.fillStyle="#202a2b";g.fillRect(p.x-4,p.y-4,7,8)}
 function person(o,color){let p=scr(o.x,o.y);g.fillStyle="#1b211d";g.beginPath();g.ellipse(p.x,p.y+5,9,4,0,0,7);g.fill();g.fillStyle=color;g.fillRect(p.x-6,p.y-17,12,19);g.fillStyle="#b89a75";g.beginPath();g.arc(p.x,p.y-21,5,0,7);g.fill()}
-function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}else{for(let i=0;i<8;i++)car((i%4-2)*105+30,(Math.floor(i/4)-1)*130+45);}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18)}
+function drawMinimap(){
+if(!mg||!mini)return;
+const mw=mini.width, mh=mini.height, scale=Math.min((mw-22)/1500,(mh-22)/1250);
+mg.clearRect(0,0,mw,mh);mg.fillStyle="#101915ee";mg.fillRect(0,0,mw,mh);
+const mx=x=>mw/2+x*scale,my=y=>mh/2+y*scale;
+mg.save();mg.beginPath();mg.rect(5,5,mw-10,mh-10);mg.clip();
+if(osmLoaded){mg.strokeStyle="#a1a18b";mg.lineWidth=1.7;for(const r of osmRoads){if(r.points.length<2)continue;mg.beginPath();r.points.forEach((p,i)=>i?mg.lineTo(mx(p.x),my(p.y)):mg.moveTo(mx(p.x),my(p.y)));mg.stroke();}
+mg.fillStyle="#596b59";for(const b of osmBuildings){if(b.points.length<3)continue;mg.beginPath();b.points.forEach((p,i)=>i?mg.lineTo(mx(p.x),my(p.y)):mg.moveTo(mx(p.x),my(p.y)));mg.closePath();mg.fill();}}
+else{mg.strokeStyle="#7d8977";mg.lineWidth=2;for(const x of avenueAxes){mg.beginPath();mg.moveTo(mx(x),0);mg.lineTo(mx(x),mh);mg.stroke()}for(const y of streetAxes){mg.beginPath();mg.moveTo(0,my(y));mg.lineTo(mw,my(y));mg.stroke()}}
+for(const p of places){mg.fillStyle=p.type==="plaza"?"#e0c58c":"#b96f58";mg.beginPath();mg.arc(mx(p.x),my(p.y),p.type==="plaza"?3.5:2.5,0,Math.PI*2);mg.fill();}
+mg.fillStyle="#f3f0d7";mg.beginPath();mg.arc(mx(player.x),my(player.y),4,0,Math.PI*2);mg.fill();mg.strokeStyle="#f3f0d7";mg.lineWidth=1;mg.beginPath();mg.arc(mx(player.x),my(player.y),7,0,Math.PI*2);mg.stroke();
+mg.restore();mg.fillStyle="#f0d7a1";mg.font="bold 8px system-ui";mg.textAlign="left";mg.fillText(osmLoaded?"CENTRO · MAPA REAL":"CENTRO · MAPA BASE",9,12);mg.textAlign="right";mg.fillText("N ↑",mw-9,12);
+}
+function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}else{for(let i=0;i<8;i++)car((i%4-2)*105+30,(Math.floor(i/4)-1)*130+45);}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18);drawMinimap()}
 function nearest(){let o=null,d=1e9;places.forEach(p=>{let n=Math.hypot(player.x-p.x,player.y-p.y);if(n<d){d=n;o=p}});return{o,d}}
 function toast(t){$("msg").textContent=t}
 function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?7.2:4.3;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*1.05*dt;o.y+=vy/d*1.05*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
