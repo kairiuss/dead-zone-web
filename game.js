@@ -1,30 +1,52 @@
 (()=>{
 const c=document.querySelector("canvas"),g=c.getContext("2d"),$=id=>document.getElementById(id);
-let W,H,D=1,last=0,minutes=480,player={x:0,y:0},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
+let W,H,D=1,last=0,minutes=480,player={x:-35,y:42},cam={x:0,y:0},joy={x:0,y:0,on:false},sprint=false,flash=0;
 let hp=100,food=100,water=100,energy=100,cans=2,bottles=2;
 const iso=(x,y)=>({x:(x-y)*.866,y:(x+y)*.5}),scr=(x,y)=>{let p=iso(x-cam.x,y-cam.y);return{x:W/2+p.x,y:H*.51+p.y}};
 function resize(){D=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0)}addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,200));resize();
+const ORIGIN={lat:13.69762,lon:-89.19118};
+const geo=(lat,lon)=>({x:(lon-ORIGIN.lon)*108000*Math.cos(ORIGIN.lat*Math.PI/180),y:(ORIGIN.lat-lat)*110700});
+const landmark=(id,name,lat,lon,w,d,h,type)=>({id,name,...geo(lat,lon),w,d,h,type,lat,lon});
 const places=[
-{id:"cat",name:"CATEDRAL METROPOLITANA",x:-240,y:-100,w:185,d:145,h:82,type:"cathedral"},
-{id:"barrios",name:"PLAZA GERARDO BARRIOS",x:-25,y:-35,w:175,d:135,h:0,type:"plaza"},
-{id:"palace",name:"PALACIO NACIONAL",x:125,y:145,w:190,d:145,h:65,type:"palace"},
-{id:"binaes",name:"BINAES · BIBLIOTECA NACIONAL",x:350,y:-105,w:170,d:145,h:105,type:"binaes"},
-{id:"libertad",name:"PLAZA LIBERTAD",x:520,y:220,w:165,d:140,h:0,type:"plaza"},
-{id:"theatre",name:"TEATRO NACIONAL",x:-405,y:-350,w:170,d:130,h:72,type:"theatre"},
-{id:"morazan",name:"PLAZA MORAZÁN",x:-420,y:-520,w:150,d:120,h:0,type:"plaza"},
-{id:"rosario",name:"IGLESIA EL ROSARIO",x:700,y:120,w:150,d:112,h:64,type:"rosario"},
-{id:"market",name:"MERCADO CENTRAL",x:-680,y:270,w:205,d:160,h:60,type:"market"},
-{id:"excuartel",name:"MERCADO EX-CUARTEL",x:350,y:545,w:190,d:145,h:58,type:"market"},
-{id:"calvario",name:"IGLESIA EL CALVARIO",x:-890,y:410,w:155,d:120,h:70,type:"church"},
-{id:"sagrado",name:"BASÍLICA SAGRADO CORAZÓN",x:-1040,y:-160,w:165,d:135,h:78,type:"church"},
-{id:"sanjose",name:"PARQUE SAN JOSÉ",x:850,y:-470,w:160,d:130,h:0,type:"park"}
+landmark("cat","CATEDRAL METROPOLITANA",13.69859,-89.19108,58,46,34,"cathedral"),
+landmark("barrios","PLAZA GERARDO BARRÍOS",13.69762,-89.19118,70,58,0,"plaza"),
+landmark("palace","PALACIO NACIONAL",13.69725,-89.19200,62,50,27,"palace"),
+landmark("binaes","BINAES · BIBLIOTECA NACIONAL",13.69671,-89.19126,54,43,42,"binaes"),
+landmark("libertad","PLAZA LIBERTAD",13.69756,-89.18950,68,55,0,"plaza"),
+landmark("theatre","TEATRO NACIONAL",13.69860,-89.19039,52,42,28,"theatre"),
+landmark("morazan","PLAZA MORAZÁN",13.69935,-89.19210,58,46,0,"plaza"),
+landmark("rosario","IGLESIA EL ROSARIO",13.69750,-89.18885,46,36,25,"rosario"),
+landmark("market","MERCADO CENTRAL",13.69585,-89.19300,76,58,21,"market"),
+landmark("excuartel","MERCADO EX-CUARTEL",13.69945,-89.18900,68,52,19,"market"),
+landmark("calvario","IGLESIA EL CALVARIO",13.69480,-89.19355,48,38,27,"church"),
+landmark("sagrado","BASÍLICA SAGRADO CORAZÓN",13.69390,-89.19450,52,42,30,"church"),
+landmark("sanjose","PARQUE SAN JOSÉ",13.70080,-89.18880,58,48,0,"park")
 ];
-const blocks=[];for(let x=-10;x<=10;x++)for(let y=-9;y<=9;y++){if((x+y)%4===0)continue;let bx=x*205+55,by=y*175+35;if(places.some(p=>Math.abs(p.x-bx)<p.w*.7+40&&Math.abs(p.y-by)<p.d*.7+40))continue;blocks.push({name:"EDIFICIO ABANDONADO",x:bx,y:by,w:88+Math.abs(x*y)%3*17,d:70+Math.abs(x+y)%3*13,h:34+Math.abs(x*7+y*3)%3*12,type:"ruin",seed:Math.abs(x*91+y*37)})}
-const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<17;i++)z.push({x:(i%6-3)*270+120,y:(Math.floor(i/6)-1)*290+90,hp:50,s:22+i%4*4,cool:0});
+// Ejes urbanos aproximados, medidos en metros desde Plaza Gerardo Barrios.
+// Se ajustarán a las geometrías catastrales cuando se incorpore la descarga vectorial.
+const avenueAxes=[-560,-445,-335,-225,-115,0,112,224,338,455,570];
+const streetAxes=[-500,-390,-280,-170,-58,54,166,278,390,505];
+const blocks=[];
+for(let ix=0;ix<avenueAxes.length-1;ix++)for(let iy=0;iy<streetAxes.length-1;iy++){
+const bx=(avenueAxes[ix]+avenueAxes[ix+1])/2,by=(streetAxes[iy]+streetAxes[iy+1])/2;
+if(places.some(p=>Math.abs(p.x-bx)<p.w*.7+19&&Math.abs(p.y-by)<p.d*.7+19))continue;
+const seed=(ix*37+iy*71+ix*iy*13);
+blocks.push({name:"EDIFICIO ABANDONADO",x:bx,y:by,w:Math.min(avenueAxes[ix+1]-avenueAxes[ix]-22,48+(seed%3)*5),d:Math.min(streetAxes[iy+1]-streetAxes[iy]-22,37+(seed%4)*4),h:10+(seed%4)*3,type:"ruin",seed});
+}
+const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<17;i++)z.push({x:(i%6-3)*270+120,y:(Math.floor(i/6)-1)*290+90,hp:50,s:1.0+i%4*.12,cool:0});
 function poly(a,fill,stroke){g.beginPath();a.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
 function dia(x,y,rx,ry,col,stroke){poly([{x,y:y-ry},{x:x+rx,y},{x,y:y+ry},{x:x-rx,y}],col,stroke)}
 function ln(x,y,a,b,col,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
-function ground(){g.fillStyle="#374638";g.fillRect(0,0,W,H);for(let a=-16;a<17;a++)for(let b=-18;b<19;b++){let wx=(Math.floor(cam.x/224)+a)*224,wy=(Math.floor(cam.y/112)+b)*112,p=scr(wx,wy),rx=(Math.round(wx/224)+40)%4===0,ry=(Math.round(wy/112)+40)%5===0;dia(p.x,p.y,112,56,rx||ry?"#343b37":((a+b)&1?"#465340":"#414d3e"),"#56604b55");if(!(rx||ry)&&((a*3+b*5)%17===0))dia(p.x+18,p.y-3,6,3,"#69704c");if((rx||ry)&&((a*7+b*11)%11===0))ln(p.x-9,p.y-3,p.x+6,p.y+4,"#202b27",2)}}
+function ground(){
+g.fillStyle="#45513f";g.fillRect(0,0,W,H);
+const band=(axis,value,width,lo,hi,color)=>{let pts=axis==="x"?[[value-width/2,lo],[value+width/2,lo],[value+width/2,hi],[value-width/2,hi]]:[[lo,value-width/2],[hi,value-width/2],[hi,value+width/2],[lo,value+width/2]];poly(pts.map(v=>scr(v[0],v[1])),color,"#1e2824")};
+const minX=cam.x-1050,maxX=cam.x+1050,minY=cam.y-900,maxY=cam.y+900;
+for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,13,minY,maxY,"#303936");
+for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,13,minX,maxX,"#303936");
+for(let x of avenueAxes)if(x>minX&&x<maxX){for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(x,y);dia(p.x,p.y,8,4,"#77715c");}}
+for(let x of avenueAxes)if(x>minX&&x<maxX){let p=scr(x,Math.max(minY+20,Math.min(maxY-20,cam.y+390)));g.save();g.translate(p.x,p.y);g.rotate(Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("AVENIDA",0,0);g.restore();}
+for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(Math.max(minX+20,Math.min(maxX-20,cam.x+500)),y);g.save();g.translate(p.x,p.y);g.rotate(-Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("CALLE",0,0);g.restore();}
+}
 function label(o,p){g.font="bold 9px system-ui";let t=o.name.replace(" · BIBLIOTECA NACIONAL"," · BINAES"),w=g.measureText(t).width+13,yy=p.y-(o.h||0)-o.d*.35-23;g.fillStyle="#101914e8";g.strokeStyle="#cbbd8d88";g.beginPath();g.roundRect(p.x-w/2,yy-10,w,16,4);g.fill();g.stroke();g.fillStyle="#f0dfb4";g.textAlign="center";g.fillText(t,p.x,yy+1)}
 function walls(p,w,d,h,a="#a69b7f",b="#716a58",top="#9b9077"){poly([{x:p.x-w,y:p.y},{x:p.x,y:p.y+d},{x:p.x,y:p.y+d-h},{x:p.x-w,y:p.y-h}],a);poly([{x:p.x,y:p.y+d},{x:p.x+w,y:p.y},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y+d-h}],b);poly([{x:p.x-w,y:p.y-h},{x:p.x,y:p.y+d-h},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y-d-h}],top)}
 function drawBuilding(o){let p=scr(o.x,o.y),w=o.w*.52,d=o.d*.52,h=o.h;dia(p.x+8,p.y+8,w+12,d+10,"#202b26aa");walls(p,w,d,h,o.type==="binaes"?"#31545a":o.type==="market"?"#645d4b":undefined,o.type==="binaes"?"#223e46":undefined,o.type==="binaes"?"#47717a":undefined);
@@ -43,10 +65,10 @@ function person(o,color){let p=scr(o.x,o.y);g.fillStyle="#1b211d";g.beginPath();
 function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);for(let i=0;i<12;i++)car((Math.floor(cam.x/180)+i*3-15)*180+65,(Math.floor(cam.y/150)+i*7-22)*150+35);z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18)}
 function nearest(){let o=null,d=1e9;places.forEach(p=>{let n=Math.hypot(player.x-p.x,player.y-p.y);if(n<d){d=n;o=p}});return{o,d}}
 function toast(t){$("msg").textContent=t}
-function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?230:142;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*o.s*dt;o.y+=vy/d*o.s*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
+function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?7.2:4.3;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*1.05*dt;o.y+=vy/d*1.05*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
 function loop(t){let dt=Math.min((t-last)/1000||0,.04);last=t;if(hp>0)update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
-function attack(){flash=.22;let ok=false;z.forEach(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<72){o.hp-=25;ok=true;if(o.hp<=0)o.x=o.y=99999}});toast(ok?"Golpe conectado.":"No alcanzaste al infectado.")}
-function loot(){let n=nearest();if(n.d<240||structures.some(o=>Math.hypot(o.x-player.x,o.y-player.y)<145)){cans++;bottles++;$("cans").textContent=cans;$("bottles").textContent=bottles;toast("Encontraste comida y agua entre los escombros.")}else toast("Acércate a un edificio para buscar suministros.")}
+function attack(){flash=.22;let ok=false;z.forEach(o=>{if(Math.hypot(o.x-player.x,o.y-player.y)<18){o.hp-=25;ok=true;if(o.hp<=0)o.x=o.y=99999}});toast(ok?"Golpe conectado.":"No alcanzaste al infectado.")}
+function loot(){let n=nearest();if(n.d<65||structures.some(o=>Math.hypot(o.x-player.x,o.y-player.y)<42)){cans++;bottles++;$("cans").textContent=cans;$("bottles").textContent=bottles;toast("Encontraste comida y agua entre los escombros.")}else toast("Acércate a un edificio para buscar suministros.")}
 let inv=false;function inventory(v){inv=v;$("inventory").classList.toggle("hidden",!v)}$("bag").onclick=()=>inventory(!inv);$("close").onclick=()=>inventory(false);$("hit").onclick=attack;$("loot").onclick=loot;$("eat").onclick=()=>{if(cans){cans--;food=Math.min(100,food+35);$("cans").textContent=cans;toast("Comiste algo.")}else toast("No tienes comida.")};$("drink").onclick=()=>{if(bottles){bottles--;water=Math.min(100,water+40);$("bottles").textContent=bottles;toast("Bebiste agua.")}else toast("No tienes agua.")};
 const joyel=$("joy"),stick=$("stick");function move(e){let r=joyel.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=Math.hypot(dx,dy),max=31;if(m>max){dx=dx/m*max;dy=dy/m*max}joy.x=dx/max;joy.y=dy/max;stick.style.transform="translate("+dx+"px,"+dy+"px)"}joyel.addEventListener("pointerdown",e=>{joy.on=true;joyel.setPointerCapture(e.pointerId);move(e)});joyel.addEventListener("pointermove",e=>{if(joy.on)move(e)});function end(){joy.on=false;joy.x=joy.y=0;stick.style.transform="translate(0,0)"}joyel.addEventListener("pointerup",end);joyel.addEventListener("pointercancel",end);$("run").addEventListener("pointerdown",e=>{e.preventDefault();sprint=true});["pointerup","pointercancel","pointerleave"].forEach(ev=>$("run").addEventListener(ev,()=>sprint=false));
 const fs=$("fullscreen"),shell=$("shell");function standalone(){return navigator.standalone===true||matchMedia("(display-mode: standalone)").matches}async function full(){try{if(document.fullscreenElement){await document.exitFullscreen();shell.classList.remove("immersive");fs.textContent="⛶";return}if(shell.requestFullscreen){await shell.requestFullscreen();shell.classList.add("immersive");fs.textContent="⤢";if(screen.orientation?.lock){try{await screen.orientation.lock("landscape")}catch(e){}}}else if(standalone()){shell.classList.toggle("immersive");toast("Modo inmersivo activado.")}else toast("En iPhone: Compartir → Añadir a pantalla de inicio para ocultar Safari.")}catch(e){toast("Añade DEAD ZONE a la pantalla de inicio para jugar sin Safari.")}}fs.onclick=full;document.addEventListener("fullscreenchange",()=>{let a=!!document.fullscreenElement;shell.classList.toggle("immersive",a);fs.textContent=a?"⤢":"⛶";setTimeout(resize,100)});
