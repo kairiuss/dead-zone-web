@@ -10,6 +10,11 @@ asphaltPattern=makeTile(0,0,"#464846");sidewalkPattern=makeTile(0,148,"#77766d")
 };
 terrainAtlas.onerror=()=>console.warn("Terrain atlas unavailable; vector ground fallback active.");
 terrainAtlas.src="assets/terrain/terrain_atlas.svg";
+const facadeAtlas=new Image();let facadeReady=false;
+facadeAtlas.onload=()=>{facadeReady=true;};
+facadeAtlas.onerror=()=>console.warn("Facade atlas unavailable; fallback geometry active.");
+facadeAtlas.src="assets/buildings/facade_atlas.svg";
+
 const urbanAtlas=new Image();let urbanReady=false;
 urbanAtlas.onload=()=>{urbanReady=true;};
 urbanAtlas.onerror=()=>console.warn("Urban prop atlas unavailable.");
@@ -148,36 +153,25 @@ g.fillStyle="#f0dfb4";g.textAlign="center";g.fillText(t,p.x,yy+2);
 function walls(p,w,d,h,a="#a69b7f",b="#716a58",top="#9b9077"){poly([{x:p.x-w,y:p.y},{x:p.x,y:p.y+d},{x:p.x,y:p.y+d-h},{x:p.x-w,y:p.y-h}],a);poly([{x:p.x,y:p.y+d},{x:p.x+w,y:p.y},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y+d-h}],b);poly([{x:p.x-w,y:p.y-h},{x:p.x,y:p.y+d-h},{x:p.x+w,y:p.y-h},{x:p.x,y:p.y-d-h}],top)}
 function drawBuilding(o){
 let p=scr(o.x,o.y),w=o.w*.52,d=o.d*.52,h=o.h;
+const spriteIndex={market:1,binaes:2,palace:3,cathedral:0,theatre:0,rosario:3,church:3}[o.type];
+if(facadeReady&&spriteIndex!==undefined){
+const size={binaes:[178,218],palace:[174,205],cathedral:[168,206],theatre:[164,198],market:[190,190],rosario:[154,186],church:[154,186]}[o.type]||[160,190];
+const [sw,sh]=size;
+g.fillStyle="#11171366";g.beginPath();g.ellipse(p.x,p.y+3,sw*.48,12,0,0,Math.PI*2);g.fill();
+g.drawImage(facadeAtlas,spriteIndex*320,0,320,400,p.x-sw/2,p.y-sh,sw,sh);
+if(o.type==="market"||o.type==="church"){
+g.fillStyle="#292e27";g.fillRect(p.x-sw*.37,p.y-sh*.18,8,12);g.fillRect(p.x+sw*.27,p.y-sh*.12,11,8);
+}
+label(o,p);return;
+}
 const seed=o.seed||0,style=seed%5;
 const wallA=["#8e8068","#81745f","#9a8d75","#766c5a","#897b65"][style],wallB=["#5f594a","#69604e","#6f6655","#554f43","#625a4b"][style],roof=["#a89b80","#766f60","#8a5f4c","#646458","#9b896b"][style];
 dia(p.x+7,p.y+7,w+12,d+10,"#11191499");
-walls(p,w,d,h,o.type==="binaes"?"#31545a":wallA,o.type==="binaes"?"#223e46":wallB,o.type==="binaes"?"#47717a":roof);
-if(o.type==="ruin"){
- if(style===0){poly([{x:p.x-w+4,y:p.y-h+4},{x:p.x-w*.15,y:p.y-h-13},{x:p.x+w*.12,y:p.y-h+4}],"#625d50");poly([{x:p.x+w*.15,y:p.y-h+2},{x:p.x+w*.45,y:p.y-h-9},{x:p.x+w*.72,y:p.y-h+2}],"#756c58");}
- if(style===1){poly([{x:p.x-w*.65,y:p.y-h+4},{x:p.x-w*.12,y:p.y-h-5},{x:p.x+w*.2,y:p.y-h+3}],"#4b4c43");ln(p.x-w*.3,p.y-h-4,p.x+w*.48,p.y-h+3,"#393b35",3);}
- if(style===2){poly([{x:p.x-w*.8,y:p.y-h+4},{x:p.x-w*.3,y:p.y-h-16},{x:p.x+w*.3,y:p.y-h-5},{x:p.x+w*.65,y:p.y-h+3}],"#79503e");}
- if(style===3){poly([{x:p.x-w*.7,y:p.y-h+2},{x:p.x-w*.2,y:p.y-h-7},{x:p.x+w*.15,y:p.y-h+3}],"#42483f");poly([{x:p.x+w*.15,y:p.y-h+3},{x:p.x+w*.45,y:p.y-h-12},{x:p.x+w*.7,y:p.y-h+2}],"#555448");}
- if(style===4){poly([{x:p.x-w*.6,y:p.y-h+3},{x:p.x-w*.2,y:p.y-h-11},{x:p.x+w*.4,y:p.y-h-2},{x:p.x+w*.65,y:p.y-h+3}],"#8d6349");}
- for(let row=0;row<2;row++)for(let col=0;col<4;col++){let wx=p.x-w+10+col*(w*2-20)/4,wy=p.y-h+11+row*13;if(((col*3+row+seed)%5)===0){g.fillStyle="#262b27";g.fillRect(wx,wy,7,9);}else{g.fillStyle="#343c38";g.fillRect(wx,wy,6,8);g.fillStyle="#8b795e";g.fillRect(wx+1,wy+1,4,2);}}
- if(seed%3===0){ln(p.x-w*.3,p.y-h+3,p.x-w*.12,p.y+2,"#302f29",3);ln(p.x+w*.1,p.y-h+5,p.x+w*.25,p.y+4,"#302f29",2);}
- if(seed%4===1){g.fillStyle="#292e29";g.beginPath();g.ellipse(p.x+w*.2,p.y-h+3,10,4,-.2,0,Math.PI*2);g.fill();}
-}else if(o.type==="cathedral"){
- poly([{x:p.x-w+12,y:p.y-h+4},{x:p.x,y:p.y+d-h+5},{x:p.x+w-10,y:p.y-h+4},{x:p.x,y:p.y-d-h+4}],"#854b3b");
- for(let side of [-1,1]){let tx=p.x+side*w*.64,ty=p.y-h-15;g.fillStyle="#8d846d";g.fillRect(tx-10,ty,20,38);g.fillStyle="#293533";g.fillRect(tx-6,ty+8,12,13);poly([{x:tx-12,y:ty},{x:tx,y:ty-17},{x:tx+12,y:ty}],"#77705d");ln(tx,ty-18,tx,ty-28,"#c7b88d",2);}
- g.fillStyle="#263536";g.beginPath();g.arc(p.x,p.y-30,12,0,Math.PI*2);g.fill();g.fillStyle="#2c302b";g.fillRect(p.x-12,p.y-14,24,24);
-}else if(o.type==="palace"){
- for(let i=0;i<7;i++){let xx=p.x-w+18+i*(w*2-36)/6;g.fillStyle="#ded0ac";g.fillRect(xx,p.y-h+10,7,40);g.fillStyle="#655d4b";g.fillRect(xx-2,p.y-h+9,11,4);}
- poly([{x:p.x-40,y:p.y-h+9},{x:p.x,y:p.y-h-20},{x:p.x+40,y:p.y-h+9}],"#d0c1a0","#746b57");g.fillStyle="#30332d";g.fillRect(p.x-16,p.y-h+22,32,35);
-}else if(o.type==="binaes"){
- for(let f=0;f<5;f++){let yy=p.y-h+14+f*17;ln(p.x-w+4,yy,p.x-3,yy+d*.43,"#8eb1aa",2);ln(p.x+3,yy+d*.43,p.x+w-4,yy,"#86a7a1",2);}
- for(let i=0;i<5;i++)ln(p.x-w+15+i*15,p.y-h+7,p.x-w+16+i*15,p.y-5,"#9ab8ad",1);
-}else if(o.type==="theatre"){
- poly([{x:p.x-w*.65,y:p.y-h+10},{x:p.x,y:p.y-h-18},{x:p.x+w*.65,y:p.y-h+10}],"#d2bd94","#695b47");
- for(let i=0;i<5;i++){let xx=p.x-w*.55+i*w*.275;g.fillStyle="#dfcba4";g.fillRect(xx,p.y-h+12,6,30);}g.fillStyle="#28312e";g.fillRect(p.x-12,p.y-16,24,23);
-}else if(o.type==="rosario"||o.type==="church"){
- poly([{x:p.x-w*.7,y:p.y-h+3},{x:p.x-w*.35,y:p.y-h-22},{x:p.x+w*.5,y:p.y-h-15},{x:p.x+w*.75,y:p.y-h+5}],"#7d5c49");g.fillStyle="#263c3b";g.fillRect(p.x-14,p.y-32,28,32);if(o.type==="church")ln(p.x,p.y-h-22,p.x,p.y-h-39,"#d1c19a",2);
-}else if(o.type==="market"){
- for(let i=0;i<7;i++){let xx=p.x-w+12+i*13;poly([{x:xx,y:p.y-h+5},{x:xx+13,y:p.y-h+9},{x:xx+12,y:p.y-h+20},{x:xx-1,y:p.y-h+16}],i%2?"#8a573f":"#8a8060");}
+walls(p,w,d,h,wallA,wallB,roof);
+for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+let wx=p.x-w+10+col*(w*2-20)/4,wy=p.y-h+11+row*13;
+g.fillStyle=((col*3+row+(o.seed||0))%5)===0?"#262b27":"#343c38";g.fillRect(wx,wy,7,9);
+if(((col+row)%2)===0){g.fillStyle="#8b795e";g.fillRect(wx+1,wy+1,4,2);}
 }
 label(o,p);
 }
@@ -221,7 +215,7 @@ if(p.x<-size||p.x>W+size||p.y<-size||p.y>H+size)continue;
 g.drawImage(urbanAtlas,(id%4)*256,Math.floor(id/4)*256,256,256,p.x-size*.5,p.y-size*.88,size,size);
 }
 }
-function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}else structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-230&&p.y<H+230}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18);drawMinimap()}
+function draw(){ground();places.filter(p=>p.type==="plaza").forEach(drawPlaza);places.filter(p=>p.type==="park").forEach(drawPark);if(osmLoaded){drawOSMBuildings();drawHeritage();}structures.filter(o=>{let p=scr(o.x,o.y);return p.x>-230&&p.x<W+230&&p.y>-250&&p.y<H+250}).sort((a,b)=>a.x+a.y-b.x-b.y).forEach(drawBuilding);if(osmLoaded){for(let i=0;i<Math.min(12,osmRoads.length);i++){let r=osmRoads[(i*13)%osmRoads.length];if(r.points.length)car(r.points[Math.floor(r.points.length/2)].x,r.points[Math.floor(r.points.length/2)].y);}}z.forEach(o=>person(o,"#69784e"));person(player,"#c2c99a");if(flash>0){let p=scr(player.x+30,player.y);g.strokeStyle="#f0d7a1";g.lineWidth=3;g.beginPath();g.arc(p.x,p.y-10,22,-1,1);g.stroke()}g.fillStyle="#e3dfc8";g.font="bold 10px system-ui";g.textAlign="right";g.fillText("N ↑",W-18,H-18);drawMinimap()}
 function nearest(){let o=null,d=1e9;places.forEach(p=>{let n=Math.hypot(player.x-p.x,player.y-p.y);if(n<d){d=n;o=p}});return{o,d}}
 function toast(t){$("msg").textContent=t}
 function update(dt){minutes+=dt*1.7;food=Math.max(0,food-dt*.045);water=Math.max(0,water-dt*.07);energy=Math.max(0,Math.min(100,energy+(sprint?-dt*.85:dt*.28)));let dx=joy.x,dy=joy.y,l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}if(l>.035){let v=sprint&&energy>1?7.2:4.3;player.x+=dx*v*dt;player.y+=dy*v*dt}cam.x+=(player.x-cam.x)*Math.min(1,dt*4.5);cam.y+=(player.y-cam.y)*Math.min(1,dt*4.5);z.forEach(o=>{let vx=player.x-o.x,vy=player.y-o.y,d=Math.hypot(vx,vy);if(d>25){o.x+=vx/d*1.05*dt;o.y+=vy/d*1.05*dt}else if(o.cool<=0){hp=Math.max(0,hp-4);o.cool=1.2;toast("¡Un infectado te está atacando!")};o.cool=Math.max(0,o.cool-dt)});if(food===0||water===0)hp=Math.max(0,hp-dt*1.4);flash=Math.max(0,flash-dt);$("hp").textContent=Math.ceil(hp);$("food").textContent=Math.ceil(food);$("water").textContent=Math.ceil(water);$("energy").textContent=Math.ceil(energy);$("clock").textContent=String(Math.floor(minutes/60)%24).padStart(2,"0")+":"+String(Math.floor(minutes%60)).padStart(2,"0");$("state").textContent=hp<=0?"ESTADO: CAÍDO":hp<35?"ESTADO: CRÍTICO":"SUPERVIVIENTE: ESTABLE";let n=nearest();$("location").textContent=n.d<195?n.o.name:"CALLES DEL CENTRO HISTÓRICO"}
