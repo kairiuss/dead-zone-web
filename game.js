@@ -50,6 +50,10 @@ poly(base,"#202a24aa");for(let i=0;i<base.length;i++){let j=(i+1)%base.length;po
 poly(top,b.roof,"#77725f");if(b.name&&height>10){let p=scr(center.x,center.y);g.font="bold 7px system-ui";g.textAlign="center";g.fillStyle="#e0d4b5";g.fillText(b.name.slice(0,28),p.x,p.y-height-4);}
 }
 }
+async function cachedJson(key,url){
+try{const response=await fetch(url,{cache:"force-cache"});if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();try{localStorage.setItem(key,JSON.stringify(data));}catch(e){}return data;}
+catch(error){try{const cached=localStorage.getItem(key);if(cached){toast("Usando cartografía guardada en este dispositivo.");return JSON.parse(cached);}}catch(e){}throw error;}
+}
 let heritagePolygons=[];
 const heritageColors={"Integral":"#d77b5f","Parcial 1":"#d7a15e","Parcial 2":"#d4c66d","Contextual 1":"#927d67","Contextual 2":"#b09a7d","Sin Valor Cultural":"#68715f"};
 async function loadOPAMSSHeritage(){
@@ -65,9 +69,7 @@ async function loadOSM(){
 const bbox="13.6925,-89.2005,13.7035,-89.1845";
 const q='[out:json][timeout:25];(way["highway"]('+bbox+');way["building"]('+bbox+'););out body;>;out skel qt;';
 try{
-const response=await fetch("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q),{cache:"force-cache"});
-if(!response.ok)throw new Error("OSM HTTP "+response.status);
-const data=await response.json(),nodes=new Map(data.elements.filter(e=>e.type==="node").map(n=>[n.id,{lat:n.lat,lon:n.lon}]));
+const data=await cachedJson("deadzone_osm_chss_v1","https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q)),nodes=new Map(data.elements.filter(e=>e.type==="node").map(n=>[n.id,{lat:n.lat,lon:n.lon}]));
 const ways=data.elements.filter(e=>e.type==="way");
 for(const w of ways){let ll=w.nodes.map(id=>nodes.get(id)).filter(Boolean);if(ll.length<2)continue;let points=ll.map(p=>geo(p.lat,p.lon));
 if(w.tags?.highway)osmRoads.push({points,kind:w.tags.highway,name:w.tags.name||w.tags.ref||""});
