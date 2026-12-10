@@ -34,14 +34,20 @@ if(places.some(p=>Math.abs(p.x-bx)<p.w*.7+19&&Math.abs(p.y-by)<p.d*.7+19))contin
 const seed=(ix*37+iy*71+ix*iy*13);
 blocks.push({name:"EDIFICIO ABANDONADO",x:bx,y:by,w:Math.min(avenueAxes[ix+1]-avenueAxes[ix]-22,48+(seed%3)*5),d:Math.min(streetAxes[iy+1]-streetAxes[iy]-22,37+(seed%4)*4),h:10+(seed%4)*3,type:"ruin",seed});
 }
-const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<17;i++)z.push({x:(i%5-2)*88+35,y:(Math.floor(i/5)-1)*112+48,hp:50,s:1.0+i%4*.12,cool:0});
+const structures=[...blocks,...places.filter(p=>p.h>0)],z=[];for(let i=0;i<9;i++)z.push({x:(i%5-2)*88+35,y:(Math.floor(i/5)-1)*112+48,hp:50,s:1.0+i%4*.12,cool:0});
 function poly(a,fill,stroke){g.beginPath();a.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke()}}
 function dia(x,y,rx,ry,col,stroke){poly([{x,y:y-ry},{x:x+rx,y},{x,y:y+ry},{x:x-rx,y}],col,stroke)}
 function ln(x,y,a,b,col,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeStyle=col;g.lineWidth=w;g.stroke()}
 let osmLoaded=false,osmRoads=[],osmBuildings=[];
 const roadWidths={motorway:12,trunk:11,primary:10,secondary:9,tertiary:8,residential:6,unclassified:5,service:4,footway:2,pedestrian:3};
 function drawOSMRoads(){
-for(const [ri,r] of osmRoads.entries()){if(r.points.length<2)continue;let pts=r.points.map(p=>scr(p.x,p.y));g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";g.strokeStyle="#17201e";g.lineWidth=(roadWidths[r.kind]||5)+4;g.stroke();g.strokeStyle=r.kind==="pedestrian"?"#9b9477":r.kind==="footway"?"#a99d7c":"#626a63";g.lineWidth=Math.max(2,(roadWidths[r.kind]||5));g.stroke();g.strokeStyle="#85877a66";g.lineWidth=1;g.setLineDash([5,8]);g.stroke();g.setLineDash([]);if(r.name&&pts.length>3&&ri%9===0){let p=pts[Math.floor(pts.length/2)];g.save();g.translate(p.x,p.y-5);g.fillStyle="#d4c9a6";g.font="bold 8px system-ui";g.textAlign="center";g.fillText(r.name.toUpperCase(),0,0);g.restore();}}
+for(const r of osmRoads){if(r.points.length<2)continue;let pts=r.points.map(p=>scr(p.x,p.y));
+g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.lineCap="round";g.lineJoin="round";
+let width=roadWidths[r.kind]||5;
+g.strokeStyle="#242c29";g.lineWidth=width+7;g.stroke();
+g.strokeStyle=r.kind==="pedestrian"?"#a59a7c":r.kind==="footway"?"#a99d7c":"#59615a";g.lineWidth=width+2;g.stroke();
+if(["primary","secondary","tertiary","residential"].includes(r.kind)){g.strokeStyle="#8b897766";g.lineWidth=1;g.setLineDash([7,12]);g.stroke();g.setLineDash([]);}
+}
 }
 function drawOSMBuildings(){
 for(const b of osmBuildings){if(b.points.length<4)continue;let center=b.points.reduce((a,p)=>({x:a.x+p.x/b.points.length,y:a.y+p.y/b.points.length}),{x:0,y:0});if(places.some(p=>Math.hypot(p.x-center.x,p.y-center.y)<Math.max(p.w,p.d)*.75))continue;
@@ -79,13 +85,23 @@ if(osmRoads.length>0){osmLoaded=true;toast("Mapa urbano sincronizado · OpenStre
 }catch(e){console.warn("No se pudo cargar la cartografía OSM; se usa la malla de respaldo.",e);}
 }
 function ground(){
-g.fillStyle="#45513f";g.fillRect(0,0,W,H);
+g.fillStyle="#424b3d";g.fillRect(0,0,W,H);
 if(osmLoaded){drawOSMRoads();return;}
-const band=(axis,value,width,lo,hi,color)=>{let pts=axis==="x"?[[value-width/2,lo],[value+width/2,lo],[value+width/2,hi],[value-width/2,hi]]:[[lo,value-width/2],[hi,value-width/2],[hi,value+width/2],[lo,value+width/2]];poly(pts.map(v=>scr(v[0],v[1])),color,"#1e2824")};
+const band=(axis,value,width,lo,hi,color,edge="#252e29")=>{
+let pts=axis==="x"?[[value-width/2,lo],[value+width/2,lo],[value+width/2,hi],[value-width/2,hi]]:[[lo,value-width/2],[hi,value-width/2],[hi,value+width/2],[lo,value+width/2]];
+poly(pts.map(v=>scr(v[0],v[1])),color,edge);
+};
 const minX=cam.x-1050,maxX=cam.x+1050,minY=cam.y-900,maxY=cam.y+900;
-for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,13,minY,maxY,"#303936");
-for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,13,minX,maxX,"#303936");
-for(let x of avenueAxes)if(x>minX&&x<maxX){for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(x,y);dia(p.x,p.y,8,4,"#77715c");}}
+// Veredas primero, calzada encima: da profundidad y separa el tránsito de las manzanas.
+for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,23,minY,maxY,"#817d68","#a29a7c");
+for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,23,minX,maxX,"#817d68","#a29a7c");
+for(let x of avenueAxes)if(x>minX&&x<maxX)band("x",x,14,minY,maxY,"#343d3b","#252e2b");
+for(let y of streetAxes)if(y>minY&&y<maxY)band("y",y,14,minX,maxX,"#343d3b","#252e2b");
+// Juntas, drenajes y pasos peatonales en cruces.
+for(let x of avenueAxes)if(x>minX&&x<maxX)for(let y of streetAxes)if(y>minY&&y<maxY){
+let p=scr(x,y);dia(p.x,p.y,8,4,"#8b866d");
+for(let k=-2;k<=2;k++){ln(p.x+k*5-10,p.y-7,p.x+k*5-6,p.y-5,"#c5bda0",1.3);}
+}
 for(let x of avenueAxes)if(x>minX&&x<maxX){let p=scr(x,Math.max(minY+20,Math.min(maxY-20,cam.y+390)));g.save();g.translate(p.x,p.y);g.rotate(Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("AVENIDA",0,0);g.restore();}
 for(let y of streetAxes)if(y>minY&&y<maxY){let p=scr(Math.max(minX+20,Math.min(maxX-20,cam.x+500)),y);g.save();g.translate(p.x,p.y);g.rotate(-Math.PI/4);g.fillStyle="#c0b99c";g.font="bold 8px system-ui";g.textAlign="center";g.fillText("CALLE",0,0);g.restore();}
 }
